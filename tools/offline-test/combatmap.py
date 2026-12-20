@@ -53,7 +53,7 @@ class CombatMapTests(unittest.TestCase):
         self.assertIn("if viewSetting or InCombatLockdown() or not active then return ApplyZoom() end", m.group(1))
         self.assertIn("C_Timer.After(0", m.group(1))
         sv = re.search(r"\nlocal function SetView\(scale, x, y\)\n(.*?)\nend\n", WORLDMAP, re.S).group(1)
-        self.assertIn("viewSetting = true\n\tmap:OnCanvasScaleChanged()\n\tviewSetting, scaleWaiting = false, false", sv)
+        self.assertIn("viewSetting = true\n\t\tmap:OnCanvasScaleChanged()\n\t\tviewSetting, scaleWaiting = false, false", sv)
 
 
     def test_opened_in_a_fight_the_own_view_comes_up(self):

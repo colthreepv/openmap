@@ -209,6 +209,7 @@ local viewOwner = {}              -- (its event handler's key)
 -- unless OpenMap's view follows first (SetView, from the reset's hook): each layout of the icon sets hid
 -- and showed them all again, and the opening did it twice (#293: "scale changed" 328 ms to 0)
 local viewSetting, scaleWaiting = false, false
+local lastPinView
 local ApplyZoom                   -- (below)
 local function Kept(want, have) return have and math.abs(have - want) > math.max(1e-3, math.abs(want) * 1e-3) end
 local function SetView(scale, x, y)
@@ -233,6 +234,7 @@ local function SetView(scale, x, y)
 		return
 	end
 	local wantScale, wantX, wantY = scale, x, y
+	local oldScale = sc.Child:GetScale()
 	sc.currentScale, sc.targetScale, sc.zoomTarget = scale, scale, scale
 	sc.Child:SetScale(scale)
 	local refused = false
@@ -245,9 +247,16 @@ local function SetView(scale, x, y)
 	waitingView = refused and { mapID = map:GetMapID(), scale = wantScale, x = wantX, y = wantY } or nil
 	local start = openStart and debugprofilestop and debugprofilestop()
 	local g, t0 = Before(), Clock()
-	viewSetting = true
-	map:OnCanvasScaleChanged()
-	viewSetting, scaleWaiting = false, false
+	local id, width, height = map:GetMapID(), sc:GetWidth(), sc:GetHeight()
+	if scaleWaiting or not lastPinView or lastPinView.id ~= id or lastPinView.scale ~= scale
+		or oldScale ~= lastPinView.actual or lastPinView.width ~= width or lastPinView.height ~= height then
+		lastPinView = { id = id, scale = scale, actual = sc.Child:GetScale(), width = width, height = height }
+		viewSetting = true
+		map:OnCanvasScaleChanged()
+		viewSetting, scaleWaiting = false, false
+	elseif ApplyZoom then
+		ApplyZoom() -- pan still needs OpenMap's view laid out
+	end
 	After("pins (all addons)", g)
 	Clocked("every addon's pins rescaled", t0)
 	if start then Part("icons rescaled (all addons)", debugprofilestop() - start) end
@@ -2249,6 +2258,7 @@ local function Setup()
 	end)
 	dp.OnCanvasPanChanged = ApplyView
 	dp.OnMapChanged = function()
+		lastPinView = nil
 		-- (another map put up, a quest's or a dungeon's: Follow mode stops. Your own map put up again doesn't stop it)
 		if not switching and not mod.FollowYourMap(map:GetMapID()) then mod.StopFollowing() end
 		mod.OwnMapChanged()
@@ -2268,6 +2278,7 @@ local function Setup()
 		end
 	end)
 	dp.OnHide = function()
+		lastPinView = nil
 		mod.instanceHost = nil
 		mod.FollowOnHide()   -- (Follow mode: the zoom it followed you at, for the next opening)
 		-- (the view noted first: closed in a fight, it's the own view's, which stopping it leaves behind; read
